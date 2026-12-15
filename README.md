@@ -104,6 +104,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
+| `/health` | GET | Liveness check returning status and version |
+| `/ready` | GET | Readiness check verifying SQLite connectivity |
 | `/v1/insert` | POST | Store chunks with embeddings |
 | `/v1/search` | POST | Find similar chunks |
 | `/v1/drop` | DELETE | Remove a database |

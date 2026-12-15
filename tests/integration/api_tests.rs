@@ -34,6 +34,42 @@ async fn test_health_check() {
 }
 
 #[actix_web::test]
+async fn test_health_endpoint() {
+    let app_state = create_test_state().await;
+    let app = test::init_service(create_app(app_state)).await;
+
+    let req = test::TestRequest::get().uri("/health").to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
+
+    let body: serde_json::Value = test::read_body_json(resp).await;
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+}
+
+#[actix_web::test]
+async fn test_ready_endpoint() {
+    let app_state = create_test_state().await;
+    let app = test::init_service(create_app(app_state.clone())).await;
+
+    let req = test::TestRequest::get().uri("/ready").to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), actix_web::http::StatusCode::OK);
+
+    app_state
+        .db_pool
+        .close()
+        .await
+        .expect("Failed to close test database pool");
+    let req = test::TestRequest::get().uri("/ready").to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(
+        resp.status(),
+        actix_web::http::StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[actix_web::test]
 async fn test_insert_and_search() {
     let app_state = create_test_state().await;
     let app = test::init_service(create_app(app_state)).await;

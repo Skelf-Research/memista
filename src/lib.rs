@@ -108,7 +108,7 @@ use apistos::app::{BuildConfig, OpenApiWrapper};
 use apistos::info::Info;
 use apistos::server::Server;
 use apistos::spec::Spec;
-use apistos::web::{post, delete, resource, scope};
+use apistos::web::{delete, get, post, resource, scope};
 use apistos::{RapidocConfig, RedocConfig, ScalarConfig, SwaggerUIConfig};
 use schemars::JsonSchema;
 use std::env;
@@ -501,6 +501,36 @@ impl Config {
     }
 }
 
+/// Liveness check endpoint
+///
+/// Returns HTTP 200 with the service status and crate version.
+#[api_operation(summary = "Liveness check")]
+pub async fn health() -> actix_web::Result<HttpResponse> {
+    Ok(HttpResponse::Ok().json(json!({
+        "status": "ok",
+        "version": env!("CARGO_PKG_VERSION"),
+    })))
+}
+
+/// Readiness check endpoint
+///
+/// Verifies that the SQLite connection pool can execute `SELECT 1`.
+/// Returns HTTP 200 when ready, or HTTP 503 Service Unavailable otherwise.
+#[api_operation(summary = "Readiness check")]
+pub async fn ready(app_state: web::Data<Arc<AppState>>) -> actix_web::Result<HttpResponse> {
+    match app_state
+        .db_pool
+        .conn(|conn| conn.query_row("SELECT 1", [], |row| row.get::<_, i32>(0)))
+        .await
+    {
+        Ok(_) => Ok(HttpResponse::Ok().json(json!({ "status": "ok" }))),
+        Err(err) => Ok(HttpResponse::ServiceUnavailable().json(json!({
+            "status": "unavailable",
+            "error": err.to_string(),
+        }))),
+    }
+}
+
 /// Creates and configures the HTTP server
 ///
 /// This function creates an Actix-web application with all the
@@ -532,6 +562,8 @@ pub fn create_app(app_state: Arc<AppState>) -> actix_web::App<impl actix_web::de
     actix_web::App::new()
         .app_data(web::Data::new(app_state.clone()))
         .document(spec)  // Enable OpenAPI documentation
+        .service(resource("/health").route(get().to(health)))
+        .service(resource("/ready").route(get().to(ready)))
         .service(scope("/v1")
             .service(resource("/insert").route(post().to(insert_chunk)))
             .service(resource("/search").route(post().to(search)))
@@ -545,4 +577,66 @@ pub fn create_app(app_state: Arc<AppState>) -> actix_web::App<impl actix_web::de
                 .with(ScalarConfig::new(&"/scalar"))
                 .with(SwaggerUIConfig::new(&"/swagger")),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use actix_web::{http::StatusCode, test};
+    use async_sqlite::PoolBuilder;
+
+    async fn create_test_state() -> Arc<AppState> {
+        let db_pool = PoolBuilder::new()
+            .path(":memory:")
+            .open()
+            .await
+            .expect("Failed to create test database pool");
+
+        Arc::new(AppState { db_pool })
+    }
+
+    #[actix_web::test]
+    async fn test_health_endpoint() {
+        let app_state = create_test_state().await;
+        let app = test::init_service(create_app(app_state)).await;
+
+        let req = test::TestRequest::get().uri("/health").to_request();
+        let resp = test::call_service(&app, req).await;
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[actix_web::test]
+    async fn test_ready_endpoint_ok() {
+        let app_state = create_test_state().await;
+        let app = test::init_service(create_app(app_state)).await;
+
+        let req = test::TestRequest::get().uri("/ready").to_request();
+        let resp = test::call_service(&app, req).await;
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["status"], "ok");
+    }
+
+    #[actix_web::test]
+    async fn test_ready_endpoint_unavailable_when_pool_closed() {
+        let app_state = create_test_state().await;
+        app_state
+            .db_pool
+            .close()
+            .await
+            .expect("Failed to close test database pool");
+        let app = test::init_service(create_app(app_state)).await;
+
+        let req = test::TestRequest::get().uri("/ready").to_request();
+        let resp = test::call_service(&app, req).await;
+
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let body: serde_json::Value = test::read_body_json(resp).await;
+        assert_eq!(body["status"], "unavailable");
+    }
 }

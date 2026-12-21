@@ -170,6 +170,12 @@ Contributions welcome! This is an experimental project, so:
 2. Keep PRs focused and small
 3. Add tests for new functionality
 
+### Releasing
+
+1. Bump `version` in `Cargo.toml` and move the `## [Unreleased]` entries in `CHANGELOG.md` into a new `## [X.Y.Z] - YYYY-MM-DD` section (keep `documentation/docs/changelog.md` in step).
+2. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The Release workflow creates the GitHub Release with that changelog section as its notes. It fails if the section is missing.
+
 ## License
 
 [GPL-3.0](LICENSE) - Free to use, modify, and distribute with same license.

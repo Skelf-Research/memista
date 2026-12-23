@@ -10,7 +10,7 @@ categories = ["database", "algorithms", "asynchronous"]
 readme = "README.md"
 documentation = "https://docs.rs/memista"
 homepage = "https://github.com/Skelf-Research/memista"
-authors = ["Dipankar Sarkar <me@dipankar.name>"]
+authors = ["Dipankar Sarkar <25072+dipankar@users.noreply.github.com>"]
 exclude = ["/target", "/benchmarks", "/scripts", "/documentation", "/tests", "/config"]
 
 [lib]

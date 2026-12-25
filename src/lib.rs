@@ -236,6 +236,41 @@ pub struct AppState {
     pub db_pool: Pool,
 }
 
+/// Maximum length of a `database_id`
+pub const MAX_DATABASE_ID_LEN: usize = 64;
+
+/// Validates a `database_id` before it is used in a table name or file path
+///
+/// A valid ID is 1 to 64 characters long and contains only ASCII letters,
+/// digits, `_` and `-`. Invalid IDs are rejected with `400 Bad Request`.
+pub fn validate_database_id(database_id: &str) -> Result<(), actix_web::Error> {
+    let valid = !database_id.is_empty()
+        && database_id.len() <= MAX_DATABASE_ID_LEN
+        && database_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if valid {
+        Ok(())
+    } else {
+        Err(actix_web::error::ErrorBadRequest(format!(
+            "invalid database_id: use 1-{} characters from A-Z, a-z, 0-9, '_' and '-'",
+            MAX_DATABASE_ID_LEN
+        )))
+    }
+}
+
+/// Returns the quoted SQLite table name for a validated `database_id`
+pub fn table_name_for(database_id: &str) -> Result<String, actix_web::Error> {
+    validate_database_id(database_id)?;
+    Ok(format!("\"chunks_{}\"", database_id))
+}
+
+/// Returns the USearch index file path for a validated `database_id`
+pub fn index_file_for(database_id: &str) -> Result<String, actix_web::Error> {
+    validate_database_id(database_id)?;
+    Ok(format!("{}.usearch", database_id))
+}
+
 /// Ensures that a database table exists for the given database ID
 ///
 /// Creates the table if it doesn't exist with the proper schema.
@@ -251,7 +286,7 @@ pub struct AppState {
 /// A Result indicating success or an error if the table couldn't be created
 pub async fn ensure_table_exists(db_pool: &Pool, database_id: &str) -> Result<(), actix_web::Error> {
     // Table name is prefixed with "chunks_" to avoid conflicts
-    let table_name = format!("chunks_{}", database_id);
+    let table_name = table_name_for(database_id)?;
     db_pool.conn(move |conn| {
         conn.execute(
             &format!("CREATE TABLE IF NOT EXISTS {} (
@@ -280,7 +315,7 @@ pub async fn ensure_table_exists(db_pool: &Pool, database_id: &str) -> Result<()
 /// A Result containing the loaded or created Index, or an error if the operation failed
 pub fn load_or_create_index(database_id: &str) -> Result<Index, actix_web::Error> {
     // Index file name based on database ID
-    let index_file = format!("{}.usearch", database_id);
+    let index_file = index_file_for(database_id)?;
     
     // Configure the index options for USearch
     let options = IndexOptions {
@@ -320,6 +355,7 @@ pub async fn insert_chunk(
     app_state: web::Data<Arc<AppState>>,
     request: web::Json<InsertChunkRequest>,
 ) -> actix_web::Result<HttpResponse> {
+    validate_database_id(&request.database_id)?;
 
     debug!("Loading index for database: {}", &request.database_id);
 
@@ -340,7 +376,7 @@ pub async fn insert_chunk(
     debug!("Ensured table exists for database: {}", &request.database_id);
     
     // Get the table name for this database
-    let table_name = format!("chunks_{}", request.database_id);
+    let table_name = table_name_for(&request.database_id)?;
 
     // Track the IDs of inserted chunks
     let mut inserted_ids = Vec::new();
@@ -370,7 +406,7 @@ pub async fn insert_chunk(
     }
 
     // Save the updated index to disk
-    let index_file = format!("{}.usearch", request.database_id);
+    let index_file = index_file_for(&request.database_id)?;
     index.save(&index_file).map_err(actix_web::error::ErrorInternalServerError)?;
 
     // Return the IDs of inserted chunks
@@ -386,12 +422,14 @@ pub async fn search(
     app_state: web::Data<Arc<AppState>>,
     request: web::Json<SearchRequest>,
 ) -> actix_web::Result<HttpResponse> {
+    validate_database_id(&request.database_id)?;
+
     // Load or create the vector search index
     let index = load_or_create_index(&request.database_id)?;
 
     // Ensure the database table exists
     ensure_table_exists(&app_state.db_pool, &request.database_id).await?;
-    let table_name = format!("chunks_{}", request.database_id);
+    let table_name = table_name_for(&request.database_id)?;
 
     // Store results for all query embeddings
     let mut all_results = Vec::new();
@@ -443,7 +481,7 @@ pub async fn drop_table(
     request: web::Json<DropTableRequest>,
 ) -> actix_web::Result<HttpResponse> {
     // Get the table name for this database
-    let table_name = format!("chunks_{}", request.database_id);
+    let table_name = table_name_for(&request.database_id)?;
     
     // Drop the SQLite table if it exists
     app_state.db_pool.conn(move |conn| {
@@ -454,7 +492,7 @@ pub async fn drop_table(
     }).await.map_err(actix_web::error::ErrorInternalServerError)?;
     
     // Remove the USearch index file if it exists
-    let index_file = format!("{}.usearch", request.database_id);
+    let index_file = index_file_for(&request.database_id)?;
     if std::path::Path::new(&index_file).exists() {
         std::fs::remove_file(index_file).map_err(actix_web::error::ErrorInternalServerError)?;
     }
@@ -638,5 +676,65 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
         let body: serde_json::Value = test::read_body_json(resp).await;
         assert_eq!(body["status"], "unavailable");
+    }
+
+    #[actix_web::test]
+    async fn test_validate_database_id() {
+        for ok in ["my_db", "db-1", "A", "x".repeat(MAX_DATABASE_ID_LEN).as_str()] {
+            assert!(validate_database_id(ok).is_ok(), "{ok} should be valid");
+        }
+        let too_long = "x".repeat(MAX_DATABASE_ID_LEN + 1);
+        for bad in [
+            "",
+            "a b",
+            "a;b",
+            "x (a TEXT); DROP TABLE y; --",
+            "../outside",
+            "dir/name",
+            "/abs",
+            "name.usearch",
+            "quo\"te",
+            "caf\u{e9}",
+            too_long.as_str(),
+        ] {
+            assert!(validate_database_id(bad).is_err(), "{bad:?} should be rejected");
+        }
+        assert_eq!(table_name_for("my_db").unwrap(), "\"chunks_my_db\"");
+        assert_eq!(index_file_for("my_db").unwrap(), "my_db.usearch");
+        assert!(table_name_for("a;b").is_err());
+        assert!(index_file_for("../a").is_err());
+    }
+
+    #[actix_web::test]
+    async fn test_invalid_database_id_rejected_by_endpoints() {
+        let app_state = create_test_state().await;
+        let app = test::init_service(create_app(app_state)).await;
+        let bad_id = "../x; DROP TABLE t";
+
+        let req = test::TestRequest::post()
+            .uri("/v1/insert")
+            .set_json(json!({"database_id": bad_id, "chunks": []}))
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), StatusCode::BAD_REQUEST);
+
+        let req = test::TestRequest::post()
+            .uri("/v1/search")
+            .set_json(json!({"database_id": bad_id, "embeddings": [], "num_results": 1}))
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), StatusCode::BAD_REQUEST);
+
+        let req = test::TestRequest::delete()
+            .uri("/v1/drop")
+            .set_json(json!({"database_id": bad_id}))
+            .to_request();
+        assert_eq!(test::call_service(&app, req).await.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[actix_web::test]
+    async fn test_hyphenated_database_id_works() {
+        let app_state = create_test_state().await;
+        ensure_table_exists(&app_state.db_pool, "db-with-hyphen")
+            .await
+            .expect("quoted table name should be created");
     }
 }

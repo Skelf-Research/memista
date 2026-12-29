@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `examples/http_client.rs` had been saved as a single escaped line; it is a normal source file again
+- Docs listed `/swagger-ui/` and trailing-slash UI paths that return 404; they now show `/swagger`, `/redoc`, `/rapidoc` and `/scalar` (#17)
 
 ## [0.1.0] - 2025-08-21
 

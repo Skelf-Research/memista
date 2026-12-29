@@ -38,10 +38,10 @@ Memista automatically generates OpenAPI documentation accessible at:
 | Interface | URL |
 |-----------|-----|
 | OpenAPI JSON | `http://localhost:8083/openapi.json` |
-| Swagger UI | `http://localhost:8083/swagger-ui/` |
-| Redoc | `http://localhost:8083/redoc/` |
-| RapiDoc | `http://localhost:8083/rapidoc/` |
-| Scalar | `http://localhost:8083/scalar/` |
+| Swagger UI | `http://localhost:8083/swagger` |
+| Redoc | `http://localhost:8083/redoc` |
+| RapiDoc | `http://localhost:8083/rapidoc` |
+| Scalar | `http://localhost:8083/scalar` |
 
 ## Health Check
 

@@ -44,10 +44,10 @@ Error responses return JSON with an appropriate error status code:
 
 Interactive API documentation is available at:
 
-- **Swagger UI**: `http://localhost:8083/swagger-ui/`
-- **Redoc**: `http://localhost:8083/redoc/`
-- **RapiDoc**: `http://localhost:8083/rapidoc/`
-- **Scalar**: `http://localhost:8083/scalar/`
+- **Swagger UI**: `http://localhost:8083/swagger`
+- **Redoc**: `http://localhost:8083/redoc`
+- **RapiDoc**: `http://localhost:8083/rapidoc`
+- **Scalar**: `http://localhost:8083/scalar`
 
 Raw OpenAPI specification:
 

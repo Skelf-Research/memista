@@ -8,17 +8,17 @@ When the server is running, access interactive documentation at:
 
 | Interface | URL | Description |
 |-----------|-----|-------------|
-| Swagger UI | `/swagger-ui/` | Interactive API explorer |
-| Redoc | `/redoc/` | Clean, responsive documentation |
-| RapiDoc | `/rapidoc/` | Modern documentation viewer |
-| Scalar | `/scalar/` | Developer-friendly API docs |
+| Swagger UI | `/swagger` | Interactive API explorer |
+| Redoc | `/redoc` | Clean, responsive documentation |
+| RapiDoc | `/rapidoc` | Modern documentation viewer |
+| Scalar | `/scalar` | Developer-friendly API docs |
 | OpenAPI JSON | `/openapi.json` | Raw specification |
 
 ## Using Swagger UI
 
 Swagger UI provides an interactive interface to explore and test the API:
 
-1. Navigate to `http://localhost:8083/swagger-ui/`
+1. Navigate to `http://localhost:8083/swagger`
 2. Browse available endpoints
 3. Click an endpoint to expand it
 4. Click "Try it out" to test
@@ -47,7 +47,7 @@ Swagger UI provides an interactive interface to explore and test the API:
 
 Redoc provides a clean, searchable documentation interface:
 
-1. Navigate to `http://localhost:8083/redoc/`
+1. Navigate to `http://localhost:8083/redoc`
 2. Use the sidebar to navigate endpoints
 3. View request/response schemas
 4. Copy code examples
@@ -56,7 +56,7 @@ Redoc provides a clean, searchable documentation interface:
 
 RapiDoc offers a modern, customizable documentation experience:
 
-1. Navigate to `http://localhost:8083/rapidoc/`
+1. Navigate to `http://localhost:8083/rapidoc`
 2. Switch between light/dark themes
 3. Use the search functionality
 4. Test endpoints directly

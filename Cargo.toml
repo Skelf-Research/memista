@@ -42,7 +42,7 @@ path = "examples/http_client.rs"
 actix-web = "4.0"
 
 # HTTP client (not currently used but included as a dependency)
-reqwest = { version = "0.11", features = ["json"] }
+reqwest = { version = "0.12", features = ["json"] }
 
 # Serialization/deserialization library
 serde = { version = "1.0", features = ["derive"] }
@@ -57,7 +57,7 @@ futures = "0.3"
 anyhow = "1.0"
 
 # SHA-2 hash functions (not currently used but included as a dependency)
-sha2 = "0.10.6"
+sha2 = "0.11.3"
 
 # Runtime for async operations
 tokio = { version = "1.38.0", features = ["full"] }
@@ -69,19 +69,19 @@ rayon = "1.8"
 log = "0.4.6"
 
 # Logger implementation
-env_logger = "0.6.1"
+env_logger = "0.11.6"
 
 # High-performance vector search library
 usearch = { version = "2.19.4", features = ["simsimd", "fp16lib"] }
 
 # OpenAPI documentation generation
-apistos = { version="0.2", features = ["extras", "qs_query", "rapidoc", "redoc", "scalar", "swagger-ui"] }
+apistos = { version="0.6", features = ["extras", "qs_query", "rapidoc", "redoc", "scalar", "swagger-ui"] }
 
 # JSON schema generation for API documentation
 schemars = { package = "apistos-schemars", version = "0.8", features = ["chrono", "uuid1", "url", "rust_decimal"] }
 
 # Async SQLite database interface
-async-sqlite = "0.2.2"
+async-sqlite = "0.8.0"
 
 # Environment variable loader
 dotenv = "0.15.0"

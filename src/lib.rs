@@ -688,6 +688,19 @@ mod tests {
     }
 
     #[actix_web::test]
+    async fn test_documented_api_ui_paths() {
+        let app_state = create_test_state().await;
+        let app = test::init_service(create_app(app_state)).await;
+
+        for path in ["/swagger", "/redoc", "/rapidoc", "/scalar"] {
+            let req = test::TestRequest::get().uri(path).to_request();
+            let resp = test::call_service(&app, req).await;
+
+            assert_eq!(resp.status(), StatusCode::OK, "{path}");
+        }
+    }
+
+    #[actix_web::test]
     async fn test_ready_endpoint_ok() {
         let app_state = create_test_state().await;
         let app = test::init_service(create_app(app_state)).await;

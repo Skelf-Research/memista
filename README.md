@@ -110,7 +110,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `/v1/search` | POST | Find similar chunks |
 | `/v1/drop` | DELETE | Remove a database |
 | `/openapi.json` | GET | OpenAPI specification |
-| `/swagger-ui/` | GET | Interactive API docs |
+| `/swagger` | GET | Interactive API docs (Swagger UI) |
+| `/redoc` | GET | API docs (Redoc) |
+| `/rapidoc` | GET | API docs (RapiDoc) |
+| `/scalar` | GET | API docs (Scalar) |
 
 ## Configuration
 

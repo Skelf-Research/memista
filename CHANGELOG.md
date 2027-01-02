@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `/v1/insert` and `/v1/search` return 400 for embeddings of the wrong length instead of 500, and insert no longer leaves orphan rows on a dimension mismatch (#20)
 - `examples/http_client.rs` had been saved as a single escaped line; it is a normal source file again
+- Docs listed `/swagger-ui/` and trailing-slash UI paths that return 404; they now show `/swagger`, `/redoc`, `/rapidoc` and `/scalar` (#17)
 
 ## [0.1.0] - 2025-08-21
 

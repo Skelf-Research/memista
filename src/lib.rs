@@ -309,6 +309,21 @@ pub fn load_or_create_index(database_id: &str) -> Result<Index, actix_web::Error
     Ok(index)
 }
 
+fn validate_dimensions(
+    kind: &str,
+    lengths: impl Iterator<Item = usize>,
+    expected: usize,
+) -> actix_web::Result<()> {
+    for (i, actual) in lengths.enumerate() {
+        if actual != expected {
+            return Err(actix_web::error::ErrorBadRequest(format!(
+                "{kind} {i}: embedding has {actual} values, index expects {expected}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// API endpoint for inserting chunks into the database
 /// 
 /// This function handles the insertion of text chunks along with their vector embeddings
@@ -325,6 +340,13 @@ pub async fn insert_chunk(
 
     // Load or create the vector search index
     let mut index = load_or_create_index(&request.database_id)?;
+
+    // Check the whole batch before writing even the first chunk to SQLite.
+    validate_dimensions(
+        "chunk",
+        request.chunks.iter().map(|chunk| chunk.embedding.len()),
+        index.dimensions(),
+    )?;
 
     // Get the current size of the index
     let index_size = index.size();
@@ -388,6 +410,11 @@ pub async fn search(
 ) -> actix_web::Result<HttpResponse> {
     // Load or create the vector search index
     let index = load_or_create_index(&request.database_id)?;
+    validate_dimensions(
+        "query",
+        request.embeddings.iter().map(Vec::len),
+        index.dimensions(),
+    )?;
 
     // Ensure the database table exists
     ensure_table_exists(&app_state.db_pool, &request.database_id).await?;
@@ -588,11 +615,62 @@ mod tests {
     async fn create_test_state() -> Arc<AppState> {
         let db_pool = PoolBuilder::new()
             .path(":memory:")
+            // Each in-memory connection has its own database.
+            .num_conns(1)
             .open()
             .await
             .expect("Failed to create test database pool");
 
         Arc::new(AppState { db_pool })
+    }
+
+    #[actix_web::test]
+    async fn insert_rejects_the_entire_batch_on_wrong_dimensions() {
+        let state = create_test_state().await;
+        ensure_table_exists(&state.db_pool, "batch").await.unwrap();
+        let app = test::init_service(create_app(state.clone())).await;
+        let req = test::TestRequest::post()
+            .uri("/v1/insert")
+            .set_json(json!({
+                "database_id": "batch",
+                "chunks": [
+                    {"embedding": [1.0, 0.0], "text": "valid", "metadata": "{}"},
+                    {"embedding": [0.0, 0.0, 1.0], "text": "invalid", "metadata": "{}"}
+                ]
+            }))
+            .to_request();
+
+        let resp = test::call_service(&app, req).await;
+        let count: i64 = state
+            .db_pool
+            .conn(|conn| conn.query_row("SELECT COUNT(*) FROM chunks_batch", [], |row| row.get(0)))
+            .await
+            .unwrap();
+        assert_eq!((resp.status(), count), (StatusCode::BAD_REQUEST, 0));
+        assert_eq!(
+            test::read_body(resp).await,
+            "chunk 1: embedding has 3 values, index expects 2"
+        );
+    }
+
+    #[actix_web::test]
+    async fn search_rejects_queries_with_wrong_dimensions() {
+        let app = test::init_service(create_app(create_test_state().await)).await;
+        let req = test::TestRequest::post()
+            .uri("/v1/search")
+            .set_json(json!({
+                "database_id": "queries",
+                "embeddings": [[0.0, 0.0, 1.0]],
+                "num_results": 1
+            }))
+            .to_request();
+
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            test::read_body(resp).await,
+            "query 0: embedding has 3 values, index expects 2"
+        );
     }
 
     #[actix_web::test]

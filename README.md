@@ -29,7 +29,7 @@ Memista combines **SQLite** for metadata storage with **USearch** for vector sim
 - **Familiar storage** - SQLite for metadata means easy debugging and backups
 - **Simple API** - REST endpoints that just work
 - **Rust library** - Embed directly in your application
-- **Multi-tenant ready** - Isolated databases via `database_id`
+- **Multi-tenant ready** - Isolated databases via `database_id` (1-64 characters: letters, digits, `_`, `-`)
 
 > **Note**: Memista is experimental and best suited for prototypes, small-to-medium datasets, and applications where simplicity matters more than scale.
 

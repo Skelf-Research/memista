@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /health` liveness endpoint returning `{"status": "ok", "version": ...}`
 - `GET /ready` readiness endpoint verifying SQLite pool connectivity (`SELECT 1`), returning 200 when ready and 503 otherwise
 
+### Changed
+
+- `database_id` is validated on every endpoint: 1-64 characters from `A-Z`, `a-z`, `0-9`, `_` and `-`. Other values are rejected with `400 Bad Request`. Table names are now quoted in SQL, so IDs containing `-` work.
+
 ### Fixed
 
 - `/v1/insert` and `/v1/search` return 400 for embeddings of the wrong length instead of 500, and insert no longer leaves orphan rows on a dimension mismatch (#20)
